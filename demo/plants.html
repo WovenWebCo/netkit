@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plants - Glasshouse</title>
+<script>try{const t=localStorage.getItem('ui-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="../web/ui.css">
+</head>
+<body>
+<div class="win">
+ <div class="title">Glasshouse</div>
+ <nav id="nav"></nav>
+ <main>
+  <div class="page-head"><h1>Plants</h1></div>
+  <div class="toolbar">
+   <input type="search" id="q" aria-label="Filter plants" placeholder="Filter by name or glasshouse">
+   <span class="count" id="count" aria-live="polite"></span>
+   <div class="seg" id="kind" role="group" aria-label="How to move through the list"><button type="button" value="more">Show more</button><button type="button" value="pages">Pages</button></div>
+  </div>
+  <div id="list"></div>
+  <div class="pager" id="pager" aria-live="polite"></div>
+ </main>
+ <div class="status" id="status"></div>
+</div>
+<script src="../web/ui.js"></script>
+<script src="app.js"></script>
+<script>
+start();
+// Filter, sort and page live in the URL, so the list comes back as it was [D3][D6][N2]
+let key = param('sort') || 'name', dir = param('dir') === 'desc' ? -1 : 1, pages = param('view') === 'pages', page = Math.max(1, +param('page') || 1);
+$('q').value = param('q') || '';
+const COLS = [['name', 'Name'], ['house', 'Glasshouse'], ['added', 'Added'], ['poorly', 'Health']];
+const val = { name: p => p.name, house: p => house(p.house)?.name || '', added: p => p.added, poorly: p => +!p.poorly };
+const head = () => '<thead><tr>' + COLS.map(([k, l]) => `<th aria-sort="${k !== key ? 'none' : dir > 0 ? 'ascending' : 'descending'}"><button type="button" class="sort" data-k="${k}">${l}</button></th>`).join('') + (admin() ? '<th><span class="sr-only">Actions</span></th>' : '') + '</tr></thead>';
+
+function loading() {                                               // [S2] same cells, same heights
+  $('list').innerHTML = '<div class="table-wrap"><table class="data" aria-busy="true">' + head() + '<tbody>' + [70, 55, 80, 60, 75, 50, 65].map(w =>
+    '<tr>' + COLS.map(([, l], i) => `<td data-label="${l}"><span class="skel" style="width:${i ? 60 : w}%"></span></td>`).join('') + (admin() ? '<td class="act"><span class="skel"></span></td>' : '') + '</tr>').join('') + '</tbody></table></div><span class="sr-only">Loading plants</span>';
+}
+function render() {
+  setParams({ q: $('q').value, sort: key === 'name' ? '' : key, dir: dir < 0 ? 'desc' : '', view: pages ? 'pages' : '', page: page > 1 ? page : '' });
+  const f = $('q').value.trim().toLowerCase(), size = 50;
+  const hits = DB.plants.filter(p => !f || (p.name + ' ' + val.house(p)).toLowerCase().includes(f))
+    .sort((a, b) => { const x = val[key](a), y = val[key](b); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir || a.id - b.id; });
+  page = Math.min(page, Math.max(1, Math.ceil(hits.length / size)));
+  const rows = pages ? hits.slice((page - 1) * size, page * size) : hits.slice(0, page * size);
+  $('count').textContent = `${hits.length} of ${DB.plants.length}`;
+  $('list').innerHTML = rows.length ? '<div class="table-wrap"><table class="data">' + head() + '<tbody>' + rows.map(p =>
+    `<tr><td data-label="Name">${esc(p.name)}</td><td data-label="Glasshouse">${esc(val.house(p) || '—')}</td><td data-label="Added">${fmt.date(p.added)}</td><td data-label="Health">${p.poorly ? pill('warn', 'Poorly') : pill('ok', 'Healthy')}</td>` +
+    (admin() ? `<td class="act"><button type="button" data-rm="${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button></td>` : '') + '</tr>').join('') + '</tbody></table></div>'
+    : `<div class="state"><strong>No plants match “${esc($('q').value)}”</strong><p>Check the spelling, or clear the filter to see all ${DB.plants.length}.</p><button type="button" class="primary" id="clear">Clear filter</button></div>`;
+  ui.pager($('pager'), { total: hits.length, page, size, pages, onPage(p) {
+    const at = $('list').firstChild.scrollTop;
+    page = p; render();
+    if (!pages) $('list').firstChild.scrollTop = at;               // rows were added below: keep the reader's place
+  } });
+}
+ui.seg($('kind'), pages ? 'pages' : 'more', v => { pages = v === 'pages'; page = 1; render(); });
+$('q').oninput = () => { page = 1; render(); };
+$('list').onclick = e => {
+  const s = e.target.closest('.sort'), rm = e.target.closest('[data-rm]');
+  if (s) { dir = s.dataset.k === key ? -dir : 1; key = s.dataset.k; page = 1; render(); $('list').querySelector(`[data-k="${key}"]`).focus(); }
+  if (e.target.closest('#clear')) { $('q').value = ''; page = 1; render(); $('q').focus(); }
+  if (rm) {
+    const at = DB.plants.findIndex(p => p.id === +rm.dataset.rm), [p] = DB.plants.splice(at, 1), y = $('list').firstChild.scrollTop;
+    save(); render(); $('list').firstChild.scrollTop = y;
+    ui.toast('Removed ' + p.name, 'Undo', () => { DB.plants.splice(at, 0, p); save(); render(); ui.status('Restored ' + p.name); });
+  }
+};
+loading();
+setTimeout(render, 500);
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Settings - Glasshouse</title>
+<script>try{const t=localStorage.getItem('ui-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="../web/ui.css">
+</head>
+<body>
+<div class="win">
+ <div class="title">Glasshouse</div>
+ <nav id="nav"></nav>
+ <main>
+  <div class="page-head"><h1>Settings</h1></div>
+  <fieldset><legend>Profile</legend>
+   <form id="form" novalidate>
+    <div class="grid">
+     <label for="name">Name</label>
+     <div><input id="name" autocomplete="name" aria-describedby="name-err"><div class="msg-err" id="name-err"></div></div>
+     <label for="email">Email</label>
+     <div><input id="email" type="email" autocomplete="email" aria-describedby="email-err"><div class="msg-err" id="email-err"></div></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button type="submit" id="save">Save</button><button type="reset">Undo changes</button></div>
+   </form>
+   <p class="hint">Change a field, then try another page: the browser asks before you lose it.</p>
+  </fieldset>
+  <fieldset><legend>Appearance and access</legend>
+   <div class="grid">
+    <span>Colour scheme</span>
+    <div><div class="seg" id="theme" role="group" aria-label="Colour scheme"><button type="button" value="auto">Auto</button><button type="button" value="light">Light</button><button type="button" value="dark">Dark</button></div><small class="hint">Auto follows your device</small></div>
+    <span>Demo access</span>
+    <div><div class="seg" id="role" role="group" aria-label="Demo access"><button type="button" value="admin">Admin</button><button type="button" value="viewer">Viewer</button></div><small class="hint">Viewers don't see Edit, Add or Remove anywhere</small></div>
+   </div>
+  </fieldset>
+  <fieldset><legend>How dates and numbers look</legend><table class="kv" id="formats"></table></fieldset>
+  <fieldset><legend>Demo data</legend>
+   <div class="row"><button type="button" id="reset">Reset demo…</button></div>
+   <small class="hint">Everything you change stays in this browser tab.</small>
+  </fieldset>
+ </main>
+ <div class="status" id="status"></div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlg-t">
+ <form method="dialog">
+  <h2 id="dlg-t">Reset the demo?</h2>
+  <div class="dlg-body"><p>This removes everything you've changed. It can't be undone.</p></div>
+  <div class="dlg-actions"><button value="cancel" autofocus>Cancel</button><button value="ok" class="danger">Reset demo</button></div>
+ </form>
+</dialog>
+
+<script src="../web/ui.js"></script>
+<script src="app.js"></script>
+<script>
+start();
+const form = $('form');
+const fill = () => { $('name').defaultValue = DB.user.name; $('email').defaultValue = DB.user.email; form.reset(); };
+fill();
+const unsaved = ui.guard(form), check = ui.validate(form, {
+  name: v => v ? '' : 'Enter your name',
+  email: v => !v ? 'Enter an email address' : /^\S+@\S+\.\S+$/.test(v) ? '' : 'That doesn\'t look like an email address, e.g. borys@example.com',
+});
+form.onsubmit = e => {
+  e.preventDefault();
+  if (!check($('save'))) return;
+  ui.busy($('save'), 'Saving…', async () => {
+    await wait(600);
+    DB.user = { name: $('name').value.trim(), email: $('email').value.trim() };
+    save(); fill(); unsaved.clean();
+    ui.status('Saved', '', $('save'));
+  });
+};
+ui.seg($('theme'), document.documentElement.dataset.theme || 'auto', ui.setTheme);
+ui.seg($('role'), DB.role, v => { DB.role = v; save(); });
+
+const t = Date.now();
+$('formats').innerHTML = [                                         // [T3]
+  ['Date', fmt.date(t)], ['Time', fmt.time(t)], ['Recent', fmt.when(t - 5 * MIN) + ' · ' + fmt.when(t - 1500 * MIN)],
+  ['Coming up', fmt.when(t + DAY) + ' · ' + fmt.when(t + 3 * DAY)], ['Over a week', fmt.when(t - 20 * DAY)], ['No date', fmt.when(null)],
+  ['Number', fmt.num(1234567)], ['Percent', fmt.num(.9982, { style: 'percent', minimumFractionDigits: 2 })], ['Money', fmt.num(1249.5, { style: 'currency', currency: 'GBP' })],
+].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+
+$('reset').onclick = () => { $('dlg').returnValue = ''; $('dlg').showModal(); };
+$('dlg').onclose = () => { if ($('dlg').returnValue === 'ok') { resetDemo(); sayNext('Demo reset'); unsaved.clean(); location.href = 'houses.html'; } };
+</script>
+</body>
+</html>

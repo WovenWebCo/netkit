@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Every rule - Glasshouse</title>
+<script>try{const t=localStorage.getItem('ui-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="../web/ui.css">
+</head>
+<body>
+<div class="win">
+ <div class="title">Glasshouse</div>
+ <nav id="nav"></nav>
+ <main>
+  <div class="page-head"><h1>Every rule</h1></div>
+  <p>Each rule in <code>spec/SPEC.md</code>, and where this demo shows it.</p>
+  <fieldset><legend>Four states</legend>
+   <div class="row" style="margin-bottom:10px"><div class="seg" id="view" role="group" aria-label="State"><button type="button" value="loaded">Loaded</button><button type="button" value="loading">Loading</button><button type="button" value="empty">Empty</button><button type="button" value="error">Error</button></div></div>
+   <div id="state"></div>
+  </fieldset>
+  <div class="toolbar"><input type="search" id="q" aria-label="Filter rules" placeholder="Filter rules"><span class="count" id="count" aria-live="polite"></span></div>
+  <div id="list"></div>
+ </main>
+ <div class="status" id="status"></div>
+</div>
+<script src="../web/ui.js"></script>
+<script src="app.js"></script>
+<script>
+start();
+// [rule, what it says, where to see it]
+const RULES = [
+  ["F1", "Utility over looks", "Every page"],
+  ["F2", "Colours and sizes come from one file", "Every page"],
+  ["F3", "Light and dark", "<a href=\"settings.html\">Settings</a>, Colour scheme"],
+  ["F4", "Colour always comes with a word", "<a href=\"houses.html\">Glasshouses</a>, Status"],
+  ["T1", "16px system font", "Every page"],
+  ["T2", "Values in monospace", "<a href=\"house.html?id=palm\">Palm House</a>, Details"],
+  ["T3", "Dates and numbers look the same everywhere", "<a href=\"settings.html\">Settings</a>, How dates and numbers look"],
+  ["L1", "One window: title, menu, content, status line", "Every page"],
+  ["L2", "Related fields sit in a titled group", "<a href=\"edit.html?id=palm\">Edit Palm House</a>"],
+  ["L3", "Nothing hides behind the notch or home bar", "Any page on a phone"],
+  ["L4", "Page heading left, main action right", "<a href=\"houses.html\">Glasshouses</a>, Add glasshouse"],
+  ["L5", "Wide window where it helps", "<a href=\"houses.html\">Glasshouses</a>; this page is the normal width"],
+  ["L6", "Sign-in and error pages are one card", "<a href=\"index.html\">Sign in</a>, <a href=\"404.html\">Page not found</a>"],
+  ["L7", "Account and legal links have fixed homes", "Title bar and status line; on phones, the Menu"],
+  ["L8", "Look things up from anywhere", "Title bar: type <code>palm phone</code>, or press <code>/</code>"],
+  ["L9", "Two columns on wide pages", "<a href=\"house.html?id=palm\">Palm House</a>"],
+  ["L10", "Reading and editing are separate", "<a href=\"house.html?id=palm\">Palm House</a>, then Edit"],
+  ["C1", "Controls big enough to hit", "Every page"],
+  ["C2", "One filled main action per area", "<a href=\"edit.html?id=palm\">Edit Palm House</a>, Save"],
+  ["C3", "The device's own controls", "<a href=\"edit.html?id=palm\">Edit Palm House</a>, Next inspection"],
+  ["C4", "Keyboard focus is always visible", "Press Tab on any page"],
+  ["C5", "Segmented control for 2 to 4 options", "<a href=\"plants.html\">Plants</a>, Show more or Pages"],
+  ["C6", "Busy buttons", "<a href=\"houses.html\">Glasshouses</a>, Refresh"],
+  ["C7", "Secrets are masked and logged", "<a href=\"house.html?id=palm\">Palm House</a>, Door code"],
+  ["C8", "Hide what's never allowed, disable what isn't yet", "<a href=\"settings.html\">Settings</a>, Demo access; <a href=\"edit.html?id=palm\">Edit Palm House</a>, Remove"],
+  ["C9", "Choosing files", "<a href=\"edit.html?id=palm\">Edit Palm House</a>, Floor plan"],
+  ["X1", "Feedback above the button you pressed", "<a href=\"house.html?id=palm\">Palm House</a>, any Copy"],
+  ["X2", "Status line speaks only when there's news", "Bottom of every page"],
+  ["X3", "Undo, not \"Are you sure?\"", "<a href=\"plants.html\">Plants</a>, Remove. Asks only for <a href=\"sensor.html?id=palm&amp;sensor=t\">Delete readings</a>"],
+  ["X4", "Errors sit under their field", "<a href=\"edit.html?id=palm\">Edit Palm House</a>: clear the name, press Save"],
+  ["X5", "Help is visible", "<a href=\"edit.html?id=palm\">Edit Palm House</a>, under the fields"],
+  ["X6", "Page notices", "<a href=\"houses.html\">Glasshouses</a>, top"],
+  ["X7", "Unsaved changes ask before leaving", "<a href=\"settings.html\">Settings</a>: change your name, then leave"],
+  ["X8", "A problem leads the page", "<a href=\"house.html?id=palm\">Palm House</a>, top"],
+  ["X9", "A failed save loses nothing", "<a href=\"edit.html?id=palm\">Edit Palm House</a>: tick \"make saving fail\""],
+  ["S1", "Four states for every list", "Above: Loaded, Loading, Empty, Error"],
+  ["S2", "Loading looks like the real layout", "<a href=\"plants.html\">Plants</a>, as it opens"],
+  ["S3", "Empty and error say what to do next", "Above: Empty, Error"],
+  ["S4", "Say how old data is; keep it if a refresh fails", "<a href=\"houses.html\">Glasshouses</a>: tick \"make refreshing fail\""],
+  ["D1", "Real tables that become cards on phones", "<a href=\"plants.html\">Plants</a>"],
+  ["D2", "Status is a dot and a word", "<a href=\"houses.html\">Glasshouses</a>"],
+  ["D3", "Filter bar with a count", "<a href=\"plants.html\">Plants</a>"],
+  ["D4", "Timeline with notes", "<a href=\"house.html?id=palm\">Palm House</a>, Timeline"],
+  ["D5", "Live state, not settings", "<a href=\"house.html?id=palm\">Palm House</a>, Sensors"],
+  ["D6", "Long lists: Show more, or pages", "<a href=\"plants.html\">Plants</a>, below the list"],
+  ["N1", "You always know where you are", "Menu, on every page"],
+  ["N2", "Detail pages have a way back", "<a href=\"sensor.html?id=palm&amp;sensor=t\">Temperature</a>: two levels up"],
+  ["N3", "Skip the menu with the keyboard", "Press Tab once on any page"],
+  ["M1", "No page transitions", "Open any page"],
+  ["M2", "Only small, useful motion", "Messages and loading"],
+  ["P1", "Printing gives the content only", "<a href=\"sensor.html?id=palm&amp;sensor=t\">Temperature</a>, Print"],
+];
+$('q').value = param('q') || '';
+function render() {
+  setParams({ q: $('q').value });
+  const f = $('q').value.trim().toLowerCase(), hits = RULES.filter(r => !f || r.join(' ').replace(/<[^>]+>/g, '').toLowerCase().includes(f));
+  $('count').textContent = `${hits.length} of ${RULES.length}`;
+  $('list').innerHTML = hits.length ? '<table class="data"><thead><tr><th>Rule</th><th>What it says</th><th>See it</th></tr></thead><tbody>' +
+    hits.map(([id, what, where]) => `<tr><td data-label="Rule" class="mono">${id}</td><td data-label="What it says">${what}</td><td data-label="See it"><span>${where}</span></td></tr>`).join('') + '</tbody></table>'
+    : `<div class="state"><strong>No rules match “${esc($('q').value)}”</strong><p>Check the spelling, or clear the filter.</p></div>`;
+}
+$('q').oninput = render;
+render();
+
+// [S1] The same list in all four states
+const table = rows => '<table class="data"><thead><tr><th>Glasshouse</th><th>Status</th></tr></thead><tbody>' + rows.map(([a, b]) => `<tr><td data-label="Glasshouse">${a}</td><td data-label="Status">${b}</td></tr>`).join('') + '</tbody></table>';
+const skel = w => `<span class="skel" style="width:${w}%"></span>`;
+const STATES = {
+  loaded: () => table(DB.houses.slice(0, 3).map(h => [esc(h.name), trouble(h)[0] ? sensorPill(trouble(h)[0]) : pill('ok', 'In range')])),
+  loading: () => table([[skel(50), skel(40)], [skel(60), skel(40)], [skel(45), skel(40)]]) + '<span class="sr-only">Loading</span>',
+  empty: () => '<div class="state"><strong>No glasshouses yet</strong><p>Glasshouses you add will be listed here.</p><button type="button" class="primary" data-go>Add example glasshouses</button></div>',
+  error: () => '<div class="state is-err" role="alert"><strong>Couldn\'t load glasshouses</strong><p>The server didn\'t respond. Check your connection and try again.</p><button type="button" class="primary" data-go>Retry</button></div>',
+};
+const show = v => { $('state').innerHTML = STATES[v](); };
+const mark = ui.seg($('view'), 'loaded', show);
+$('state').onclick = e => { if (e.target.closest('[data-go]')) { mark('loaded'); show('loaded'); } };
+show('loaded');
+</script>
+</body>
+</html>

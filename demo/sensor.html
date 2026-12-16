@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sensor - Glasshouse</title>
+<script>try{const t=localStorage.getItem('ui-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="../web/ui.css">
+</head>
+<body>
+<div class="win">
+ <div class="title">Glasshouse</div>
+ <nav id="nav"></nav>
+ <main>
+  <div class="page-head"><h1 id="h"></h1><button type="button" id="print">Print</button></div>
+  <div id="now"></div>
+  <fieldset><legend>Now</legend><table class="kv" id="kv"></table></fieldset>
+  <fieldset><legend>Last 24 hours</legend><div id="list"></div>
+   <p class="hint">Print gives the content only: no menu, buttons or window frame.</p>
+   <div class="row"><button type="button" id="clear" hidden>Delete readings…</button></div>
+  </fieldset>
+ </main>
+ <div class="status" id="status"></div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlg-t">
+ <form method="dialog">
+  <h2 id="dlg-t">Delete these readings?</h2>
+  <div class="dlg-body"><p>This removes the last 24 hours for this sensor. It can't be undone.</p></div>
+  <div class="dlg-actions"><button value="cancel" autofocus>Cancel</button><button value="ok" class="danger">Delete readings</button></div>
+ </form>
+</dialog>
+
+<script src="../web/ui.js"></script>
+<script src="app.js"></script>
+<script>
+(() => {
+const h = house(param('id')), s = h?.sensors.find(x => x.id === param('sensor'));
+if (!s) return location.replace('404.html');
+start({ section: 'houses.html', canonical: sensorHref(h.id, s.id) });
+ui.crumbs([{ href: 'houses.html', label: 'Glasshouses' }, { href: houseHref(h.id), label: h.name }]);   // [N2] two levels up
+document.title = `${s.name} - ${h.name} - Glasshouse`;
+$('h').textContent = s.name;
+if (s.state !== 'ok') $('now').innerHTML = `<div class="notice err"><b>${esc(s.word)}.</b> Since ${fmt.time(s.since)} (${duration(Date.now() - s.since)}).</div>`;
+$('kv').innerHTML = [['Reading', reading(s)], ['Should be', `${s.min} to ${s.max} ${s.unit}`], ['Glasshouse', h.name], ['Updated', fmt.dateTime(DB.read)]].map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('');
+function render() {
+  $('clear').hidden = !admin() || s.cleared;
+  if (s.cleared) return $('list').innerHTML = '<div class="state"><strong>No readings</strong><p>New ones appear here every hour.</p></div>';
+  const hour = new Date().setMinutes(0, 0, 0), mid = (s.min + s.max) / 2;
+  $('list').innerHTML = '<div class="table-wrap"><table class="data"><thead><tr><th>Time</th><th>Reading</th><th>Status</th></tr></thead><tbody>' +
+    Array.from({ length: 24 }, (_, i) => `<tr><td data-label="Time">${fmt.dateTime(hour - i * HOUR)}</td><td data-label="Reading" class="mono">${fmt.num(mid + Math.sin(i / 4) * (s.max - s.min) / 5, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${s.unit}</td><td data-label="Status">${pill('ok', 'In range')}</td></tr>`).join('') + '</tbody></table></div>';
+}
+render();
+$('print').onclick = () => print();
+// [X3] Can't be undone, so this one asks
+$('clear').onclick = () => { $('dlg').returnValue = ''; $('dlg').showModal(); };
+$('dlg').onclose = () => { if ($('dlg').returnValue === 'ok') { s.cleared = true; log(h, 'config', `Deleted ${s.name.toLowerCase()} readings`); render(); ui.status('Readings deleted'); } };
+})();
+</script>
+</body>
+</html>

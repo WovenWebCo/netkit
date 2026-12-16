@@ -1,0 +1,386 @@
+/* ui.css — ui-kit 1.4.2 — the whole web kit in one file. Plain CSS, no build step, no framework.
+   Rules: spec/SPEC.md (IDs like [C2] below point there). Tokens: spec/tokens.json.
+   Needs a 2024+ browser (light-dark(), color-mix(), :has()).
+   Sections: 1 Tokens · 2 Base · 3 Shell · 4 Controls · 5 Feedback · 6 Tables · 7 States
+             8 Overlays · 9 Forms · 10 Pages · 11 Tablet · 12 Phone · 13 Safe areas · 14 Motion · 15 Print */
+
+/* ── 1. Tokens ─────────────────────────────────────────────────────────────── */
+/* tokens:start — generated from spec/tokens.json by scripts/tokens.mjs. Do not edit by hand. */
+:root{
+ color-scheme:light dark;
+ --bg:light-dark(#e5e4e1,#121212);
+ --nav:light-dark(#edece9,#171718);
+ --win:light-dark(#f7f6f4,#1c1c1d);
+ --field:light-dark(#fdfdfc,#111112);
+ --ink:light-dark(#141414,#e9e9e9);
+ --dim:light-dark(#4d4d4f,#a6a6a8);
+ --line:light-dark(#a8a7a3,#4a4a4d);
+ --sel:light-dark(#3d4148,#c4c7cc);
+ --cur:light-dark(#d9d8d4,#323337);
+ --accent:light-dark(#4b5058,#9aa0a8);
+ --err:light-dark(#b42318,#ff8a80);
+ --ok:light-dark(#2f7a47,#6fcf8f);
+ --warn:light-dark(#8a5a00,#f0b86e);
+ --on-err:light-dark(#ffffff,#000000);
+ --font-size:16px;
+ --font-size-small:14px;
+ --h1:20px;
+ --line-height:1.45;
+ --target:38px;
+ --target-native:44px;
+ --check:18px;
+ --radius-control:4px;
+ --radius-group:5px;
+ --radius-window:6px;
+ --radius-dialog:8px;
+ --space-1:4px;
+ --space-2:6px;
+ --space-3:10px;
+ --space-4:12px;
+ --space-5:16px;
+ --font:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+ --mono:Consolas, "Cascadia Mono", ui-monospace, monospace;
+ accent-color:var(--accent);
+}
+/* tokens:end */
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+
+/* ── 2. Base ───────────────────────────────────────────────────────────────── */
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:var(--font-size);line-height:var(--line-height);font-variant-numeric:tabular-nums}
+input,select,button,textarea{font:inherit;color:inherit}
+h1{font-size:var(--h1);margin:0 0 var(--space-3)}
+h2{font-size:1.1em;margin:var(--space-4) 0 var(--space-2)}
+p{margin:0 0 var(--space-3)}
+a{color:var(--ink);text-decoration:none}
+main a{text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+main a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--ink);outline-offset:1px}                      /* [C4] */
+.mono{font-family:var(--mono);overflow-wrap:anywhere}
+code{font-family:var(--mono);font-size:.95em}                                /* [T2] */
+.dim{color:var(--dim)}
+.hint{display:block;margin-top:3px;color:var(--dim);font-size:.9em}                  /* [X5] */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+time[title]{text-decoration:underline dotted color-mix(in srgb,currentColor 50%,transparent);text-underline-offset:3px;cursor:help}   /* [T3] */
+
+/* ── 3. Shell: title bar, nav, content, status line [L1] ───────────────────── */
+.win{max-width:900px;margin:24px auto;background:var(--win);border:1px solid var(--line);border-radius:var(--radius-window);overflow:hidden;box-shadow:0 1px 2px #00000014,0 4px 16px #00000012;display:grid;grid-template:auto 1fr auto/180px 1fr}
+.title{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--win);border-top:3px solid var(--sel);border-bottom:1px solid var(--line);font-weight:bold}
+.title::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--sel);flex:none}
+nav{border-right:1px solid var(--line);padding:8px 0;background:var(--nav)}
+nav a{display:flex;align-items:center;gap:8px;padding:8px 12px;color:inherit}
+nav a:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+nav a[aria-current]{background:var(--cur);font-weight:bold;box-shadow:inset 3px 0 var(--sel)}   /* [N1] */
+nav hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.ico{display:block;width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+nav a[aria-current] .ico{opacity:1}
+.win.wide{max-width:1280px}                                                           /* [L5] */
+main{padding:var(--space-4);min-height:360px}
+main:focus-visible{outline:none}
+.menu-btn{display:none}
+
+/* Status line [X2]: message left (empty until there is news, keeps the last one), legal links right [L7].
+   Height reserved so nothing jumps. ui.init() fills it with .msg and .foot */
+.status{grid-column:1/-1;display:flex;align-items:center;gap:6px 16px;min-height:calc(var(--line-height) * 1em + 8px);padding:4px 10px;border-top:1px solid var(--line);font-size:var(--font-size-small)}
+.status .msg{flex:1;display:flex;align-items:center;gap:6px}
+.status[data-kind=err] .msg{color:var(--err);font-weight:bold}
+.status[data-kind=err] .msg::before{content:"\26A0\FE0E"}
+.foot{margin:0 0 0 auto;color:var(--dim);white-space:nowrap}
+.foot a{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+.foot a:hover{color:var(--ink)}
+
+/* Account [L7]: button at the right of the title bar, menu as a popover under it */
+.title .acct{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-weight:normal;anchor-name:--acct}
+.title .acct::after{content:"\25BE";font-size:.8em;color:var(--dim)}
+.acct-menu{min-width:240px;padding:4px 0;border:1px solid var(--line);border-radius:var(--radius-window);background:var(--win);color:var(--ink);box-shadow:0 8px 24px #0002}
+@supports(position-area:bottom){.acct-menu{position-anchor:--acct;inset:auto;margin:4px 0 0;position-area:bottom span-left;position-try-fallbacks:flip-inline}}
+.acct-menu hr,.nav-extra hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.who{margin:0;padding:8px 12px;color:var(--dim);font-size:.9em}
+.who b{display:block;color:var(--ink);overflow-wrap:anywhere}
+.acct-menu > :is(a,button),.nav-extra > :is(a,button){all:unset;box-sizing:border-box;display:block;width:100%;min-height:var(--target);padding:8px 12px;cursor:pointer}
+.acct-menu > :is(a,button):hover,.nav-extra > :is(a,button):hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.acct-menu > :is(a,button):focus-visible,.nav-extra > :is(a,button):focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.nav-extra{display:none}
+
+/* Breadcrumb [N2]: root › … › parent, above the page heading. Phones show only the parent */
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px;color:var(--dim)}
+.crumbs a{font-weight:bold;color:var(--ink)}
+.crumbs [aria-current]{color:var(--ink)}
+
+/* Skip link [N3]: hidden until focused with Tab */
+.skip{position:absolute;left:8px;top:8px;z-index:40;transform:translateY(-300%);padding:6px 12px;border-radius:var(--radius-control);background:var(--ink);color:var(--win);font-weight:bold}
+.skip:focus{transform:none}
+
+/* ── 4. Controls ───────────────────────────────────────────────────────────── */
+fieldset{border:1px solid var(--line);border-radius:var(--radius-group);margin:0 0 var(--space-4);padding:6px 10px 10px}
+legend{padding:0 4px;font-weight:bold;font-size:1.05em}
+fieldset > :last-child{margin-bottom:0}
+:is(.row,form) + p{margin-top:var(--space-3)}
+:is(fieldset,form) > .row:not(:first-child){margin-top:var(--space-3)}
+:is(.table-wrap,table) + p{margin-top:var(--space-3)}
+:is(.table-wrap,table,div:has(> .table-wrap,> table)) + .hint{margin-top:var(--space-2)}   /* also when the table sits in a wrapper */
+/* Checklist: todos and other tick-off lists */
+.checklist{margin:0;padding:0;list-style:none}
+.checklist label{display:flex;gap:8px;align-items:flex-start;padding:5px 0}
+.checklist input{margin-top:3px}
+.checklist :checked + span{color:var(--dim);text-decoration:line-through}
+.grid{display:grid;grid-template-columns:10em 1fr;gap:10px 12px;align-items:center}     /* [L2] */
+.row{display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
+.row > :is(input:not([type=checkbox],[type=radio]),select){flex:1 1 12em;width:auto}
+:is(form,.row) + fieldset{margin-top:var(--space-4)}
+input:not([type=checkbox],[type=radio],[type=range]),select,textarea{width:100%;min-height:var(--target);padding:6px 10px;background:var(--field);border:1px solid var(--line);border-radius:var(--radius-control)}   /* [C1] */
+/* Can't be changed [C8]: no field background. Disabled text is dim, read-only text stays readable */
+:is(input,select,textarea):disabled{background:none;color:var(--dim);opacity:1;cursor:not-allowed}
+:is(input,textarea)[readonly]{background:none}
+::file-selector-button{font:inherit;color:inherit;margin:0 10px 0 0;padding:1px 10px;background:var(--win);border:1px solid var(--line);border-radius:var(--radius-control);cursor:pointer}   /* [C9] */
+input[type=checkbox],input[type=radio]{width:var(--check);height:var(--check);vertical-align:-3px;margin:0 4px 0 0}
+
+button{min-height:var(--target);padding:6px var(--space-5);background:var(--field);border:1px solid var(--line);border-radius:var(--radius-control);box-shadow:0 1px 0 #00000014;cursor:pointer}
+button:hover{border-color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,var(--field))}
+button:active{background:var(--cur)}
+/* One filled main action per area [C2] */
+button.primary,button[type=submit]{background:var(--ink);border-color:var(--ink);color:var(--win);font-weight:bold}
+button.primary:hover,button[type=submit]:hover{background:var(--sel);border-color:var(--sel)}
+button.primary:active,button[type=submit]:active{background:var(--ink)}
+/* Busy [C6]: label says what is happening; further clicks are ignored by ui.busy() */
+button[aria-busy=true]{cursor:progress;opacity:.75}
+button:disabled,button[aria-disabled=true]:not([aria-busy]){cursor:not-allowed;opacity:.55}
+/* A button that reads as a link, for inline actions inside text */
+button.link{all:unset;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+button.link:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+button.danger,button.danger:hover{background:var(--err);border-color:var(--err);color:var(--on-err);font-weight:bold}
+button.danger:hover{filter:brightness(1.1)}
+
+/* Segmented control: 2–4 exclusive options, all visible */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-group);overflow:hidden;background:var(--field)}
+.seg button{margin:0;border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none;background:none}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:color-mix(in srgb,var(--ink) 12%,transparent);font-weight:bold}
+
+/* Inline help "?" and its popover [X5] */
+button.help{all:unset;position:relative;display:inline-grid;place-items:center;width:17px;height:17px;margin-left:5px;border:1px solid var(--line);border-radius:50%;font-size:11px;font-weight:bold;line-height:1;color:var(--dim);cursor:pointer;vertical-align:1px}
+button.help::before{content:"";position:absolute;inset:-6px -10px}                      /* easier to tap, looks the same */
+button.help:hover{color:var(--ink);border-color:var(--ink)}
+button.help:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.tip{max-width:min(280px,calc(100% - 24px));padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-window);background:var(--win);color:var(--ink);box-shadow:0 8px 24px #0002;font-size:.9em}
+@supports(position-area:bottom){.tip{inset:auto;margin:6px 0 0;position-area:bottom span-right;position-try-fallbacks:flip-inline,flip-block}}
+
+/* ── 5. Feedback beside the button that caused it [X1] ─────────────────────── */
+button[data-flash]{position:relative}
+/* Above the button, so it never covers the next control; it grows away from the nearest screen edge */
+button[data-flash]::after{content:attr(data-flash);position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;width:max-content;max-width:var(--flash-w,320px);text-align:left;font-size:var(--font-size-small);font-weight:normal;padding:3px 8px;border-radius:var(--radius-control);background:var(--ink);color:var(--win);pointer-events:none;animation:fade-in .15s ease-out}
+button[data-flash][data-flash-at=end]::after{left:auto;right:0}
+button[data-flash][data-kind=err]::after{background:var(--err);color:var(--on-err)}
+
+/* Status pill: dot AND word, never colour alone [D2][F4] */
+.pill{display:inline-flex;align-items:center;gap:6px}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;flex:none;background:var(--dot,var(--dim))}
+.pill.ok{--dot:var(--ok)}.pill.warn{--dot:var(--warn)}.pill.err{--dot:var(--err)}
+
+/* ── 6. Tables ─────────────────────────────────────────────────────────────── */
+table{border-collapse:collapse;width:100%;background:var(--field)}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+/* Key/value table: label left, value right in mono */
+.kv td:first-child{width:12em;color:var(--dim);background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.kv td:nth-child(2){font-family:var(--mono);overflow-wrap:anywhere}
+.kv:has(td.act) td:first-child{width:1%;white-space:nowrap}
+.kv td.act{width:1%;white-space:nowrap;text-align:right}                                  /* Copy / Show buttons per row */
+
+/* Data table [D1]: real headers, sort buttons, sticky header in a scroll box, clickable rows */
+.table-wrap{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:var(--radius-control)}
+.table-wrap .data{border-style:hidden}
+.data th{font-weight:bold;background:var(--win);white-space:nowrap}
+.table-wrap .data thead th{position:sticky;top:0;z-index:1;box-shadow:inset 0 -2px var(--line)}
+.data .act{width:1%;white-space:nowrap;text-align:right}
+.data tbody tr:is([data-href],.clickable){cursor:pointer}
+.data tbody tr:is([data-href],.clickable):hover td{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.data .sort{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.data .sort:hover{text-decoration:underline}
+.data .sort:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.data .sort::after{content:"\2195";opacity:.4;font-size:.9em}
+.data [aria-sort=ascending] .sort::after{content:"\25B2";opacity:1;font-size:.7em}
+.data [aria-sort=descending] .sort::after{content:"\25BC";opacity:1;font-size:.7em}
+
+/* ── 7. States: empty, error, loading [S1–S3] ─────────────────────────────── */
+.state{display:grid;justify-items:center;gap:6px;padding:22px 14px;border:1px dashed var(--line);border-radius:var(--radius-window);background:var(--field);text-align:center}
+.state p{margin:0;color:var(--dim)}
+.state.is-err{justify-items:start;text-align:left;border:1px solid var(--line);border-left:4px solid var(--err)}
+.state.is-err strong{color:var(--err)}
+.state .ico{width:28px;height:28px;stroke:var(--dim);stroke-width:1.2;opacity:1}
+/* Skeleton [S2]: exactly one line tall, so padding and borders match the loaded row. Bar drawn inside */
+.skel{display:flex;align-items:center;height:calc(var(--line-height) * 1em);height:1lh}
+.skel::before{content:"";flex:1;height:.7em;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 7%,transparent) 30%,color-mix(in srgb,var(--ink) 15%,transparent) 50%,color-mix(in srgb,var(--ink) 7%,transparent) 70%);background-size:300% 100%;animation:shimmer 1.4s linear infinite}
+/* A placeholder for a button (e.g. the row action) is button height, so rows with actions don't jump either */
+.act .skel,.skel.btn{height:var(--target);width:5.5em}
+.act .skel{margin-left:auto}
+.act .skel::before,.skel.btn::before{height:100%;border-radius:var(--radius-control)}
+
+/* ── 8. Overlays: toast with Undo [X3], dialog for irreversible actions [X3] ── */
+.toasts{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));translate:-50% 0;z-index:30;display:grid;justify-items:center;gap:8px;width:max-content;max-width:calc(100% - 24px)}
+.toast{display:flex;align-items:center;gap:12px;padding:7px 7px 7px 14px;border-radius:var(--radius-window);background:var(--ink);color:var(--win);box-shadow:0 8px 24px #0003;animation:fade-up .2s ease-out}
+.toast button{background:transparent;color:inherit;border:1px solid color-mix(in srgb,currentColor 40%,transparent);font-weight:bold;box-shadow:none}
+.toast button:hover{background:color-mix(in srgb,currentColor 15%,transparent);border-color:currentColor}
+dialog{padding:0;border:1px solid var(--line);border-radius:var(--radius-dialog);background:var(--win);color:var(--ink);width:min(420px,calc(100% - 24px));box-shadow:0 20px 50px #0004}
+dialog::backdrop{background:#0007}
+dialog form{margin:0}
+dialog h2{margin:0;padding:12px 14px;font-size:1em;border-bottom:1px solid var(--line)}
+.dlg-body{padding:12px 14px}
+.dlg-body p{margin:0}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,transparent)}
+
+/* ── 9. Forms: validation [X4] ─────────────────────────────────────────────── */
+label:has(+ [required],+ * [required])::after,span:has(+ * [required]) > label::after{content:" *" / ""}                          /* from the required attribute */
+.msg-err{color:var(--err);font-size:.9em;margin-top:3px}
+.msg-err:not(:empty)::before{content:"\26A0\FE0E  "}
+.msg-err:empty{display:none}
+[aria-invalid=true]{border-color:var(--err) !important;box-shadow:inset 3px 0 var(--err)}
+
+/* ── 10. Pages: header row, notice, filter bar, solo pages ─────────────────── */
+/* Page header [L4]: heading left, the page's main action right */
+.page-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 var(--space-4)}
+.page-head h1{margin:0;flex:1 1 auto}
+/* Notice [X6]: page-wide message under the header. Starts with a bold word: Read-only, Offline… */
+.notice{margin:0 0 var(--space-4);padding:8px 12px;border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:var(--radius-control);background:var(--field)}
+.notice.ok{border-left-color:var(--ok)}.notice.warn{border-left-color:var(--warn)}.notice.err{border-left-color:var(--err)}
+.notice > b:first-child{margin-right:4px}
+/* Two columns [L9]: .main on the left spanning all rows, everything else stacks on the right.
+   Phones: one column in source order, so put what matters most on a phone first in the HTML */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 var(--space-4);align-items:start}
+.cols > .main{grid-column:1;grid-row:1 / span 20}
+.cols > :not(.main){grid-column:2}
+/* Actions inside a notice: the incident's next steps [X8] */
+.notice .row{margin-top:8px}
+.notice p{margin:4px 0 0}
+.grid + .notice{margin-top:var(--space-4)}                                             /* save failed [X9] */
+/* Filter bar [D3]: search box + "12 of 48" */
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 var(--space-3)}
+.toolbar input[type=search]{flex:1 1 16em;width:auto}
+.count{color:var(--dim);white-space:nowrap}
+/* Under a long list [D6]: Show more, or Previous / Next. ui.pager() fills it */
+.pager{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:var(--space-3)}
+.pager:empty{display:none}
+/* Timeline [D4]: what happened here, newest first. Time · what (pill or word) · detail · who */
+:is(form,.row) + .timeline{margin-top:var(--space-4)}
+form + .toolbar{margin-top:var(--space-4)}
+.toolbar + .timeline{margin-top:0}
+.timeline{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--field)}
+.timeline li{display:grid;grid-template-columns:9.5em 7.5em minmax(0,1fr) auto;gap:2px 12px;padding:8px 10px;border-top:1px solid var(--line)}
+.timeline li:first-child{border-top:0}
+.timeline .by{color:var(--dim);white-space:nowrap}
+/* Secret [C7]: masked until shown, hides itself again */
+.secret-val{letter-spacing:.1em}
+/* Search in the title bar [L8]: finds and copies any value across the app */
+.search{position:relative;flex:0 1 340px;margin-left:auto;font-weight:normal}
+.search input{padding:4px 10px}
+.search ul{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:20;margin:0;padding:4px 0;list-style:none;max-height:min(60vh,420px);overflow:auto;background:var(--win);border:1px solid var(--line);border-radius:var(--radius-window);box-shadow:0 8px 24px #0002}
+.search li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:6px 10px;cursor:pointer}
+.search li[aria-selected=true]{background:var(--cur)}
+.search li .v{grid-column:1;font-family:var(--mono);overflow-wrap:anywhere}
+.search li .k{grid-column:1;grid-row:1;color:var(--dim);font-size:.9em}
+.search li .do{grid-column:2;grid-row:1 / span 2;align-self:center;color:var(--dim);font-size:.9em}
+.search .none{padding:8px 10px;color:var(--dim)}
+.title .search ~ .acct{margin-left:0}
+
+/* Solo pages [L6]: sign-in, errors. No shell, one centred card */
+body.solo{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:16px}
+.card{width:min(400px,100%);min-height:0;padding:16px;background:var(--win);border:1px solid var(--line);border-top:3px solid var(--sel);border-radius:var(--radius-window);box-shadow:0 1px 2px #00000014,0 4px 16px #00000012}
+.brand{display:flex;align-items:center;gap:8px;margin:0 0 var(--space-4);font-weight:bold}
+.brand::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--sel)}
+.card .grid{grid-template-columns:1fr;gap:4px}
+.card .grid > :is(label,span):not(:first-child){margin-top:8px}
+.card .row:last-child{margin-top:var(--space-4)}
+.solo .foot{margin:var(--space-3) auto 0;text-align:center;font-size:var(--font-size-small)}
+
+/* ── 11. Tablet (≤980px): the window docks edge to edge ───────────────────── */
+@media(max-width:980px){
+ .win{margin:0;max-width:none;min-height:100vh;border-width:0;border-radius:0;box-shadow:none}
+}
+@media(max-width:1330px){.win.wide{margin:0;max-width:none;min-height:100vh;border-width:0;border-radius:0;box-shadow:none}}
+
+/* ── 12. Phone (≤640px): sticky header + Menu, stacked fields, tables as cards */
+@media(max-width:640px){
+ .win{overflow:visible;grid-template:auto auto 1fr auto/1fr}
+ .title{grid-row:1;position:sticky;top:0;z-index:2;padding:6px 6px 6px 12px}
+ nav{grid-row:2;display:none;padding:0;border-right:0}
+ main{grid-row:3;padding:14px}
+ .status{grid-row:4}
+ .menu-btn{display:block;margin-left:auto;font-weight:bold}
+ .win[data-open] nav{display:block;border-bottom:1px solid var(--line);box-shadow:0 6px 12px -8px #0003}
+ nav a{gap:12px;padding:13px 16px;border-bottom:1px solid color-mix(in srgb,var(--line) 45%,transparent)}
+ nav a[aria-current]{box-shadow:inset 4px 0 var(--sel)}
+ nav hr{height:8px;margin:0;border:0;background:var(--bg)}
+ .ico{width:18px;height:18px}
+ .crumbs > *{display:none}
+ .crumbs > a:last-of-type{display:inline}
+ .crumbs a::before{content:"\2039  "}
+ .title .acct,.status .foot{display:none}
+ .cols{grid-template-columns:minmax(0,1fr)}
+ .cols > *{grid-column:1 !important;grid-row:auto !important}
+ .timeline li{grid-template-columns:minmax(0,1fr) auto}
+ .timeline li > :nth-child(3){grid-column:1 / -1}
+ .search ul{left:0;right:0}
+ .nav-extra{display:block;border-top:8px solid var(--bg)}
+ .nav-extra .foot{margin:0;padding:12px 16px;white-space:normal}
+ .nav-extra > :is(.who,a,button){padding-inline:16px}
+ .nav-extra .foot a{display:inline;padding:0;border:0}
+ .grid{grid-template-columns:1fr;gap:4px}
+ .grid > :is(label,span):not(:first-child){margin-top:8px}
+
+ /* Tables become cards; each cell needs data-label="Column name" */
+ .table-wrap{max-height:none;overflow:visible;border:0}
+ .data,.data thead,.data tbody,.data tr,.data td{display:block}
+ .data{border:0;background:none}
+ .data thead tr{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-bottom:8px}
+ .data thead th{position:static;border:0;padding:2px 0;background:none;box-shadow:none}
+ .data:not(:has(.sort)) thead{display:none}
+ .data tbody tr{border:1px solid var(--line);border-radius:var(--radius-window);margin:0 0 8px;padding:8px 10px;background:var(--field)}
+ .data tbody td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
+ .data tbody td::before{content:attr(data-label);color:var(--dim);text-align:left;font-family:var(--font)}
+ .data tbody td:first-child{font-weight:bold;padding-bottom:6px}
+ .data tbody td:first-child::before,.data tbody td.act::before,.data tbody td[colspan]::before{content:none}
+ .data tbody td.act{justify-content:flex-end;width:auto;padding-top:6px}
+ .data tbody td[colspan]{display:block}
+ .data tbody tr:has(td[colspan]){border:0;padding:0;background:none}
+ .kv td:first-child{width:auto}
+ /* Key/value rows with buttons: label above value, buttons to the right */
+ .kv:has(td.act),.kv:has(td.act) tbody{display:block}
+ .kv:has(td.act) tr{display:grid;grid-template-columns:minmax(0,1fr) auto;border:1px solid var(--line);border-top:0}
+ .kv:has(td.act) tr:first-child{border-top:1px solid var(--line)}
+ .kv:has(td.act) td{border:0}
+ .kv:has(td.act) td:first-child{width:auto;background:none;padding-bottom:0;white-space:normal}
+ .kv:has(td.act) td:nth-child(2){grid-column:1;padding-top:2px}
+ .kv:has(td.act) td.act{grid-column:2;grid-row:1 / span 2;align-self:center}
+ /* Title bar search gets its own row under the app name */
+ .title{flex-wrap:wrap}
+ .search{order:3;flex:1 1 100%;margin:6px 0 0}
+ .toasts{left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));translate:none;width:auto;max-width:none;justify-items:stretch}
+ .toast{justify-content:space-between}
+}
+
+/* ── 13. Safe areas (notch, rounded corners, home bar). Needs viewport-fit=cover ── */
+.title{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}
+.status{padding:4px max(10px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+@media(max-width:980px){
+ .title{padding-top:calc(6px + env(safe-area-inset-top))}
+ main{padding-right:max(14px,env(safe-area-inset-right))}
+}
+@media(max-width:640px){main{padding-left:max(14px,env(safe-area-inset-left))}}
+
+/* ── 14. Motion [M1][M2]: no page transitions; short fades and the shimmer only ── */
+@keyframes fade-in{from{opacity:0}}
+@keyframes fade-up{from{opacity:0;translate:0 8px}}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
+
+/* ── 15. Print [P1]: content only ──────────────────────────────────────────── */
+@media print{
+ :root{color-scheme:light !important}
+ body{background:#fff;font-size:11pt}
+ .win{display:block;margin:0;border:0;box-shadow:none;max-width:none;background:none}
+ .title,nav,.status,.skip,.crumbs,.toast,.seg,.toolbar,.acct-menu,button:not(.sort){display:none !important}
+ main{padding:0}
+ fieldset,tr{break-inside:avoid}
+ .table-wrap{max-height:none;overflow:visible;border:0}
+ a{color:inherit;text-decoration:none}
+}

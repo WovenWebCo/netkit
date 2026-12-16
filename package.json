@@ -1,0 +1,16 @@
+{
+  "name": "ui-kit",
+  "version": "1.4.2",
+  "description": "Plain, calm, utility-first UI kit: rules, tokens, one stylesheet, vanilla JS and React adapters.",
+  "private": true,
+  "files": ["AGENTS.md", "CLAUDE.md", "README.md", "CHANGELOG.md", "spec", "web", "native", "docs", "demo", "scripts"],
+  "exports": {
+    "./ui.css": "./web/ui.css",
+    "./ui.js": "./web/ui.js",
+    "./react": "./web/react/ui-react.tsx",
+    "./native": "./native/tokens.ts",
+    "./tokens.json": "./spec/tokens.json"
+  },
+  "peerDependencies": { "react": ">=18" },
+  "peerDependenciesMeta": { "react": { "optional": true } }
+}

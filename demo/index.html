@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in - Glasshouse</title>
+<script>try{const t=localStorage.getItem('ui-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="../web/ui.css">
+</head>
+<body class="solo">
+<main class="card">
+ <p class="brand">Glasshouse</p>
+ <h1>Sign in</h1>
+ <form id="form" novalidate>
+  <div class="grid">
+   <label for="email">Email</label>
+   <div><input id="email" type="email" autocomplete="username" value="borys@example.com" aria-describedby="email-err"><div class="msg-err" id="email-err"></div></div>
+   <label for="pw">Password</label>
+   <div><input id="pw" type="password" autocomplete="current-password" aria-describedby="pw-hint pw-err"><small class="hint" id="pw-hint">Demo: any password works, except "wrong".</small><div class="msg-err" id="pw-err"></div></div>
+  </div>
+  <div class="row"><button type="submit" id="go">Sign in</button></div>
+ </form>
+</main>
+<script src="../web/ui.js"></script>
+<script src="app.js"></script>
+<script>
+// Solo page [L6] with validation [X4], a busy button [C6] and a failure that stays put [X9]
+soloFoot();
+const check = ui.validate($('form'), {
+  email: v => !v ? 'Enter your email address' : /^\S+@\S+\.\S+$/.test(v) ? '' : 'That doesn\'t look like an email address, e.g. borys@example.com',
+  pw: v => v ? '' : 'Enter your password',
+});
+$('form').onsubmit = e => {
+  e.preventDefault();
+  if (!check($('go'))) return;
+  ui.busy($('go'), 'Signing in…', async () => {
+    await wait(700);
+    if ($('pw').value === 'wrong') throw new Error('That email and password don\'t match. Check them and try again.');
+    const email = $('email').value.trim();
+    DB.user = ACCOUNTS.find(a => a.email === email) || { name: email.split('@')[0], email };
+    save();
+    sayNext('Signed in as ' + email);
+    location.href = 'houses.html';
+  }, { failed: 'Not signed in.' });
+};
+</script>
+</body>
+</html>

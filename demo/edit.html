@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Edit glasshouse - Glasshouse</title>
+<script>try{const t=localStorage.getItem('ui-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="../web/ui.css">
+</head>
+<body>
+<div class="win">
+ <div class="title">Glasshouse</div>
+ <nav id="nav"></nav>
+ <main>
+  <div class="page-head"><h1 id="h"></h1></div>
+  <form id="form" novalidate>
+   <fieldset><legend>Details</legend>
+    <p class="hint">* Required</p>
+    <div class="grid">
+     <label for="name">Name</label>
+     <div><input id="name" required aria-describedby="name-err"><div class="msg-err" id="name-err"></div></div>
+     <label for="phone">Phone</label>
+     <div><input id="phone" type="tel" aria-describedby="phone-err"><div class="msg-err" id="phone-err"></div></div>
+     <label for="email">Email</label>
+     <div><input id="email" type="email" aria-describedby="email-hint email-err"><small class="hint" id="email-hint">Alerts are sent here</small><div class="msg-err" id="email-err"></div></div>
+     <label for="inspect">Next inspection</label>
+     <div><input id="inspect" type="date" required aria-describedby="inspect-hint inspect-err"><small class="hint" id="inspect-hint">Today or later</small><div class="msg-err" id="inspect-err"></div></div>
+     <span><label for="door">Door code</label><button type="button" class="help" popovertarget="door-help" aria-label="About door codes" style="anchor-name:--door-help">?</button></span>
+     <div><input id="door" type="password" autocomplete="new-password" aria-describedby="door-hint"><small class="hint" id="door-hint">Leave blank to keep the current code</small></div>
+     <label for="plan">Floor plan</label>
+     <div><input id="plan" type="file" accept="image/jpeg,image/png" aria-describedby="plan-hint plan-err"><small class="hint" id="plan-hint">JPG or PNG, up to 5 MB</small><div class="msg-err" id="plan-err"></div></div>
+     <label for="code">Code</label>
+     <div><input id="code" class="mono" readonly aria-describedby="code-hint"><small class="hint" id="code-hint">Set for you. It can be copied but not changed</small></div>
+     <label for="keeper">Keeper</label>
+     <div><input id="keeper" disabled aria-describedby="keeper-hint"><small class="hint" id="keeper-hint">Changes when the rota is next published</small></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button type="submit" id="save">Save</button><button type="reset">Undo changes</button><label><input type="checkbox" id="fail">Demo: make saving fail</label></div>
+   </fieldset>
+  </form>
+  <div id="door-help" popover class="tip" style="position-anchor:--door-help">The code for the keypad beside the main door. Change it whenever someone leaves the team.</div>
+
+  <fieldset><legend>Sensors</legend>
+   <div id="sensors"></div>
+   <form id="add-form" class="row" style="margin-top:10px" novalidate><input id="s-name" aria-label="Sensor name" placeholder="New sensor, e.g. Soil moisture"><button type="submit">Add sensor</button></form>
+  </fieldset>
+
+  <fieldset><legend>Remove</legend>
+   <div class="row"><button type="button" id="remove" aria-describedby="why">Remove glasshouse…</button></div>
+   <small class="hint" id="why"></small>
+  </fieldset>
+ </main>
+ <div class="status" id="status"></div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlg-t">
+ <form method="dialog">
+  <h2 id="dlg-t">Remove this glasshouse?</h2>
+  <div class="dlg-body"><p>This removes its details, todos and timeline. It can't be undone.</p></div>
+  <div class="dlg-actions"><button value="cancel" autofocus>Cancel</button><button value="ok" class="danger">Remove glasshouse</button></div>
+ </form>
+</dialog>
+
+<script src="../web/ui.js"></script>
+<script src="app.js"></script>
+<script>
+(() => {
+const h = house(param('id'));
+if (!h) return location.replace('404.html');
+if (!admin()) return location.replace(houseHref(h.id));
+start({ section: 'houses.html', canonical: editHref(h.id) });
+ui.crumbs([{ href: 'houses.html', label: 'Glasshouses' }, { href: houseHref(h.id), label: h.name }]);
+$('h').textContent = 'Edit ' + h.name;
+
+const FIELDS = { name: 'Name', phone: 'Phone', email: 'Email', inspect: 'Next inspection' }, form = $('form');
+function fill() { for (const k of [...Object.keys(FIELDS), 'code', 'keeper']) $(k).defaultValue = h[k] || ''; form.reset(); }
+fill();
+const today = new Date().toLocaleDateString('sv');                 // 2026-12-16: what a date input uses
+$('inspect').min = today;
+const check = ui.validate(form, {                                  // [X4]
+  name: v => v ? '' : 'Enter a name',
+  phone: v => !v || /^[\d\s+()]{8,}$/.test(v) ? '' : 'Use numbers and spaces, e.g. 020 7946 0317',
+  email: v => !v || /^\S+@\S+\.\S+$/.test(v) ? '' : 'That doesn\'t look like an email address, e.g. palm@example.com',
+  inspect: v => !v ? 'Pick a date' : v < today ? 'Pick today or a later date' : '',
+  plan() {                                                         // [C9]
+    const f = $('plan').files[0];
+    return !f ? '' : !/^image\/(jpeg|png)$/.test(f.type) ? 'Choose a JPG or PNG' : f.size > 5e6 ? `That file is ${fmt.num(f.size / 1e6, { maximumFractionDigits: 1 })} MB. Choose one under 5 MB` : '';
+  },
+});
+const unsaved = ui.guard(form);                                    // [X7]
+form.onsubmit = e => {
+  e.preventDefault();
+  if (!check($('save'))) return;
+  ui.busy($('save'), $('plan').files[0] ? 'Uploading…' : 'Saving…', async () => {
+    await wait(700);
+    if ($('fail').checked) throw new Error('The server didn\'t respond. Try again in a minute.');   // [X9]
+    const changed = Object.keys(FIELDS).filter(k => $(k).value.trim() !== (h[k] || ''));
+    for (const k of changed) h[k] = $(k).value.trim();
+    const names = changed.map(k => FIELDS[k]);
+    if ($('door').value) { h.door = $('door').value; names.push('Door code'); }
+    if ($('plan').files[0]) names.push('Floor plan');
+    if (names.length) log(h, 'config', 'Changed: ' + names.join(', '));
+    $('h').textContent = 'Edit ' + h.name;
+    fill();
+    unsaved.clean();
+    ui.status(names.length ? 'Saved' : 'Nothing to save', '', $('save'));
+  });
+};
+
+// [X3] Sensors go at once, with Undo. [C8] The glasshouse can't go until they have, and the hint says so
+function render() {
+  $('sensors').innerHTML = h.sensors.length ? '<table class="data"><thead><tr><th>Sensor</th><th>Range</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
+    h.sensors.map(s => `<tr><td data-label="Sensor">${esc(s.name)}</td><td data-label="Range" class="mono">${s.min} to ${s.max} ${s.unit}</td><td class="act"><button type="button" data-rm="${s.id}" aria-label="Remove ${esc(s.name)}">Remove</button></td></tr>`).join('') + '</tbody></table>'
+    : '<div class="state"><strong>No sensors</strong><p>Add one below to start watching this glasshouse.</p></div>';
+  const n = h.sensors.length;
+  $('remove').disabled = n > 0;
+  $('why').textContent = n ? `Remove its ${n} sensor${n > 1 ? 's' : ''} first.` : 'This can\'t be undone, so it asks first.';
+}
+render();
+$('sensors').onclick = e => {
+  const b = e.target.closest('[data-rm]');
+  if (!b) return;
+  const at = h.sensors.findIndex(s => s.id === b.dataset.rm), [s] = h.sensors.splice(at, 1);
+  log(h, 'config', 'Removed sensor: ' + s.name);
+  render();
+  ui.toast('Removed ' + s.name, 'Undo', () => { h.sensors.splice(at, 0, s); log(h, 'config', 'Restored sensor: ' + s.name); render(); ui.status('Restored ' + s.name); });
+};
+$('add-form').onsubmit = e => {
+  e.preventDefault();
+  const name = $('s-name').value.trim();
+  if (!name) return ui.status('Type a name first', 'err', e.submitter);
+  h.sensors.push({ id: 's' + Date.now(), name, unit: '%', value: 50, min: 30, max: 70, state: 'ok', since: Date.now() });
+  log(h, 'config', 'Added sensor: ' + name);
+  $('s-name').value = '';
+  render();
+  ui.status('Added ' + name, '', e.submitter);
+};
+$('remove').onclick = () => { $('dlg').returnValue = ''; $('dlg').showModal(); };
+$('dlg').onclose = () => {
+  if ($('dlg').returnValue !== 'ok') return;
+  DB.houses.splice(DB.houses.indexOf(h), 1);
+  save(); unsaved.clean(); sayNext('Removed ' + h.name);
+  location.href = 'houses.html';
+};
+})();
+</script>
+</body>
+</html>

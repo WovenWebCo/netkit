@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Example - UI kit</title>
+<script>try{const t=localStorage.getItem('ui-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<!-- Reference page: every pattern in the kit, wired up. Copy from here; see docs/MARKUP.md for the contract. -->
+<div class="win">
+ <div class="title">Example app - Devices</div>
+ <nav id="nav"></nav>
+ <main>
+<h1>Devices</h1>
+
+<fieldset><legend>Add a device</legend>
+ <form id="form" novalidate>
+  <div class="grid">
+   <label for="host">Hostname</label>
+   <div>
+    <input id="host" required autocomplete="off" aria-describedby="host-hint host-err">
+    <small class="hint" id="host-hint">Letters, numbers and hyphens, e.g. sw-site-c</small>
+    <div class="msg-err" id="host-err"></div>
+   </div>
+   <span><label for="vlan">VLAN ID</label><button type="button" class="help" popovertarget="vlan-help" aria-label="About VLAN IDs" style="anchor-name:--vlan-help">?</button></span>
+   <div>
+    <input id="vlan" required inputmode="numeric" autocomplete="off" aria-describedby="vlan-hint vlan-err">
+    <small class="hint" id="vlan-hint">A number from 1 to 4094</small>
+    <div class="msg-err" id="vlan-err"></div>
+   </div>
+   <span>Options</span>
+   <div class="row"><label><input type="checkbox" id="mon" checked>Monitor</label><label><input type="checkbox" id="alert">Alert on outage</label></div>
+  </div>
+  <div class="row" style="margin-top:10px"><button type="submit">Add device</button><button type="reset">Clear</button></div>
+ </form>
+ <div id="vlan-help" popover class="tip" style="position-anchor:--vlan-help">Tags traffic for one virtual network. VLAN 1 is usually the default, so pick another for anything you want kept apart.</div>
+</fieldset>
+
+<fieldset><legend>Device list</legend>
+ <div class="row" style="margin-bottom:10px"><div class="seg" id="view" role="group" aria-label="Show"><button value="loaded">Loaded</button><button value="loading">Loading</button><button value="empty">Empty</button><button value="error">Error</button></div></div>
+ <div id="list" aria-live="polite"></div>
+ <div class="row" style="margin-top:10px"><button class="danger" id="reset">Reset list…</button></div>
+</fieldset>
+
+<fieldset><legend>Selected device</legend>
+ <table class="kv" id="detail"></table>
+ <div class="row" style="margin-top:10px"><button class="primary" id="copy">Copy details</button></div>
+</fieldset>
+
+<fieldset><legend>Colour scheme</legend>
+ <div class="seg" id="theme" role="group" aria-label="Colour scheme"><button value="auto">Auto</button><button value="light">Light</button><button value="dark">Dark</button></div>
+</fieldset>
+</main>
+ <div class="status" id="status"></div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlg-t">
+ <form method="dialog">
+  <h2 id="dlg-t">Reset the list?</h2>
+  <div class="dlg-body"><p>This puts back every example device and removes the ones you added. It can't be undone.</p></div>
+  <div class="dlg-actions"><button value="cancel" autofocus>Cancel</button><button value="ok" class="danger">Reset</button></div>
+ </form>
+</dialog>
+
+<script src="ui.js"></script>
+<script>
+ui.init({
+  pages: [
+    { href: '../demo/houses.html', label: 'Home', icon: 'home' },
+    '-',
+    { href: 'example.html', label: 'Devices', icon: 'monitor' },
+    { href: '../demo/settings.html', label: 'Settings', icon: 'gear' },
+  ],
+  icons: {
+    home: '<path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h3v-3h2v3h3V6.5"/>',
+    monitor: '<rect x="2" y="3" width="12" height="8" rx="1"/><path d="M6 14h4M8 11v3"/>',
+    gear: '<circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6 5 5M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"/>',
+  },
+});
+
+const { esc, status, toast } = ui;
+const SEED = [
+  ['fw-01', 'Head office', '10.0.0.1', 'Online'], ['sw-core-01', 'Head office', '10.0.0.2', 'Online'],
+  ['ap-office-02', 'Head office', '10.0.1.12', 'Offline'], ['pos-site-a-2', 'Site A', '10.10.5.22', 'Warning'],
+].map(([name, site, ip, state]) => ({ name, site, ip, state }));
+let data = SEED.map(d => ({ ...d })), key = 'name', dir = 1, picked = data[0];
+const pill = s => `<span class="pill ${s === 'Online' ? 'ok' : s === 'Warning' ? 'warn' : 'err'}">${esc(s)}</span>`;
+
+ui.seg(document.getElementById('theme'), document.documentElement.dataset.theme || 'auto', ui.setTheme);
+
+// [S1] Four states for every data view
+const COLS = [['name', 'Name'], ['site', 'Site'], ['ip', 'IP address'], ['state', 'Status']];
+const VIEWS = {
+  loaded() {
+    const list = [...data].sort((a, b) => a[key].localeCompare(b[key], undefined, { numeric: true }) * dir);
+    if (!list.length) return VIEWS.empty();
+    return '<div class="table-wrap"><table class="data"><thead><tr>' +
+      COLS.map(([k, l]) => `<th aria-sort="${k === key ? (dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="sort" data-k="${k}">${l}</button></th>`).join('') +
+      '<th><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
+      list.map(d => `<tr class="clickable" data-pick="${esc(d.name)}"><td data-label="Name"><button type="button" class="link">${esc(d.name)}</button></td><td data-label="Site">${esc(d.site)}</td>` +
+        `<td data-label="IP address" class="mono">${esc(d.ip)}</td><td data-label="Status">${pill(d.state)}</td>` +
+        `<td class="act"><button type="button" data-rm="${esc(d.name)}">Remove</button></td></tr>`).join('') +
+      '</tbody></table></div>';
+  },
+  loading: () => '<div class="table-wrap"><table class="data" aria-busy="true"><thead><tr>' + COLS.map(c => `<th>${c[1]}</th>`).join('') + '<th><span class="sr-only">Actions</span></th></tr></thead><tbody>' +
+    [70, 55, 80, 60].map(w => '<tr>' + COLS.map(([, l], i) => `<td data-label="${l}"><span class="skel" style="width:${i ? 60 : w}%"></span></td>`).join('') + '<td class="act"><span class="skel"></span></td></tr>').join('') +
+    '</tbody></table></div><span class="sr-only">Loading devices</span>',
+  empty: () => '<div class="state"><strong>No devices yet</strong><p>Devices you add will be listed here.</p><button type="button" class="primary" data-go="seed">Add example devices</button></div>',
+  error: () => '<div class="state is-err" role="alert"><strong>Couldn\'t load devices</strong><p>The server didn\'t respond. Check your connection and try again.</p><button type="button" class="primary" data-go="retry">Retry</button></div>',
+};
+const markView = ui.seg(document.getElementById('view'), 'loaded', show);
+function show(v) { document.getElementById('list').innerHTML = VIEWS[v](); markView(v); }
+function showDetail() {
+  document.getElementById('detail').innerHTML = picked
+    ? [['Name', picked.name], ['Site', picked.site], ['IP address', picked.ip], ['Status', picked.state]].map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')
+    : '<tr><td colspan="2" class="dim">Pick a device from the list.</td></tr>';
+}
+
+document.getElementById('list').addEventListener('click', e => {
+  const sort = e.target.closest('.sort'), rm = e.target.closest('[data-rm]'), go = e.target.closest('[data-go]');
+  if (sort) { dir = sort.dataset.k === key ? -dir : 1; key = sort.dataset.k; show('loaded'); document.querySelector(`[data-k="${key}"]`).focus(); return; }
+  if (rm) { // [X3] Remove at once, offer Undo
+    const i = data.findIndex(d => d.name === rm.dataset.rm), [item] = data.splice(i, 1);
+    show('loaded');
+    toast(`Removed ${item.name}`, 'Undo', () => { data.splice(i, 0, item); show('loaded'); status('Restored ' + item.name); });
+    return;
+  }
+  if (go) {
+    if (go.dataset.go === 'retry') { show('loading'); setTimeout(() => show('loaded'), 1200); }
+    else { data = SEED.map(d => ({ ...d })); show('loaded'); }
+    return;
+  }
+  const tr = e.target.closest('tr[data-pick]');
+  if (tr) { picked = data.find(d => d.name === tr.dataset.pick); showDetail(); status('Selected ' + picked.name); }
+});
+
+// [X3] Dialog only for the action that can't be undone
+const dlg = document.getElementById('dlg');
+document.getElementById('reset').addEventListener('click', () => { dlg.returnValue = ''; dlg.showModal(); });
+dlg.addEventListener('close', () => { if (dlg.returnValue === 'ok') { data = SEED.map(d => ({ ...d })); show('loaded'); status('List reset'); } });
+
+document.getElementById('copy').addEventListener('click', () =>
+  ui.copy(picked && `${picked.name}\t${picked.site}\t${picked.ip}\t${picked.state}`));
+
+// [X4] Validate on leaving a field, re-check while typing once it has an error, focus the first problem on submit
+const RULES = {
+  host: v => !v ? 'Enter a hostname' : /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(v) ? '' : 'Use letters, numbers and hyphens, not starting or ending with a hyphen',
+  vlan: v => !v ? 'Enter a VLAN ID' : /^\d+$/.test(v) && +v >= 1 && +v <= 4094 ? '' : 'Must be a whole number from 1 to 4094',
+};
+const check = ui.validate(document.getElementById('form'), RULES);
+document.getElementById('form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!check(e.submitter)) return;
+  const host = document.getElementById('host').value.trim();
+  data.push({ name: host, site: 'New', ip: '—', state: 'Online' });
+  show('loaded');
+  e.target.reset();
+  status('Added ' + host);
+});
+
+show('loaded');
+showDetail();
+</script>
+</body>
+</html>

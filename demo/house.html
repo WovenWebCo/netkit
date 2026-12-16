@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glasshouse - Glasshouse</title>
+<script>try{const t=localStorage.getItem('ui-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="../web/ui.css">
+</head>
+<body>
+<div class="win wide">
+ <div class="title">Glasshouse</div>
+ <nav id="nav"></nav>
+ <main>
+  <div class="page-head"><h1 id="h"></h1><button type="button" id="edit">Edit</button></div>
+  <div id="now"></div>
+
+  <!-- Phone order: sensors, details, todos. Wide screens: details left, the rest right [L9] -->
+  <div class="cols">
+   <fieldset><legend>Sensors</legend><div id="sensors"></div></fieldset>
+   <fieldset class="main"><legend>Details</legend><table class="kv" id="kv"></table></fieldset>
+   <fieldset id="todos-box"><legend>Todos</legend>
+    <div id="todos"></div>
+    <form id="todo-form" class="row" novalidate><input id="todo" aria-label="New todo" placeholder="Add a todo"><button type="submit">Add</button></form>
+    <div class="row dim"><label><input type="checkbox" id="show-done">Show completed</label></div>
+   </fieldset>
+  </div>
+
+  <fieldset id="tl-box"><legend>Timeline</legend>
+   <form id="note-form" novalidate>
+    <textarea id="note" rows="2" aria-label="Note" aria-describedby="note-hint" placeholder="What did you find or do?"></textarea>
+    <small class="hint" id="note-hint">Notes stay here, so whoever looks next knows what was tried.</small>
+    <div class="row"><button type="submit" id="add-note">Add note</button></div>
+   </form>
+   <div class="toolbar"><div class="seg" id="tl-filter" role="group" aria-label="Show in timeline"></div></div>
+   <ul class="timeline" id="tl"></ul>
+   <div class="row"><button type="button" id="older">Show older</button></div>
+  </fieldset>
+  <p class="hint">Demo: <button type="button" class="link" id="flip"></button></p>
+ </main>
+ <div class="status" id="status"></div>
+</div>
+<script src="../web/ui.js"></script>
+<script src="app.js"></script>
+<script>
+(() => {
+const h = house(param('id'));
+if (!h) return location.replace('404.html');
+start({ section: 'houses.html', canonical: houseHref(h.id) });
+ui.crumbs([{ href: 'houses.html', label: 'Glasshouses' }]);
+document.title = h.name + ' - Glasshouse';
+$('h').textContent = h.name;
+$('edit').hidden = !admin();
+$('edit').onclick = () => { location.href = editHref(h.id); };
+
+// [X8] A problem leads the page, with what still works, what happened last time, and what to do
+function renderNow() {
+  const bad = trouble(h), good = h.sensors.filter(s => s.state === 'ok');
+  if (!bad.length) {
+    const last = h.timeline.find(e => e.kind === 'resolved');
+    $('now').innerHTML = h.sensors.length ? `<div class="notice ok"><b>All ${h.sensors.length} sensors in range.</b> ${last ? `Last problem ${fmt.when(last.t)}: ${esc(last.text)}` : 'No problems recorded.'}</div>` : '';
+    return;
+  }
+  $('now').innerHTML = bad.map(s => {
+    const before = h.timeline.find(e => e.kind === 'resolved' && e.text.startsWith(s.name + ' '));
+    return `<div class="notice err" role="alert"><b>${esc(s.name)} ${esc(s.word.toLowerCase())}.</b> Since ${fmt.time(s.since)} (${duration(Date.now() - s.since)}).` +
+      (s.value === null ? '' : ` Now ${reading(s)}, should be ${s.min} to ${s.max} ${s.unit}.`) + (good.length ? ` Still in range: ${good.map(x => esc(x.name.toLowerCase())).join(', ')}.` : '') +
+      (before ? `<p>Last time: ${fmt.when(before.t)}. <button type="button" class="link" data-act="history">See what was done</button></p>` : '') +
+      `<div class="row">${h.phone ? `<button type="button" class="primary" data-act="call">Call keeper · ${esc(h.phone)}</button>` : ''}<button type="button" data-act="open" data-s="${s.id}">Open sensor</button>` +
+      '<button type="button" data-act="note">Add note</button><button type="button" data-act="todo">Create todo</button></div></div>';
+  }).join('');
+}
+$('now').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'), act = b?.dataset.act;
+  if (act === 'call') { ui.status('Calling ' + h.phone, '', b); location.href = 'tel:' + h.phone.replace(/\s/g, ''); }
+  if (act === 'open') location.href = sensorHref(h.id, b.dataset.s);
+  if (act === 'note') { $('tl-box').scrollIntoView(); $('note').focus(); }
+  if (act === 'todo') { $('todos-box').scrollIntoView({ block: 'nearest' }); $('todo').focus(); }
+  if (act === 'history') { setFilter('notes'); $('tl-filter').scrollIntoView(); }
+});
+
+// [D5] Live state and since when, not settings
+function renderSensors() {
+  $('sensors').innerHTML = h.sensors.length ? '<table class="data"><thead><tr><th>Sensor</th><th>Now</th><th>Since</th></tr></thead><tbody>' +
+    h.sensors.map(s => `<tr data-href="${sensorHref(h.id, s.id)}"><td data-label="Sensor"><a href="${sensorHref(h.id, s.id)}">${esc(s.name)}</a><br><span class="dim mono">${reading(s)}</span></td>` +
+      `<td data-label="Now">${sensorPill(s)}</td><td data-label="Since">${fmt.when(s.since)}</td></tr>`).join('') + '</tbody></table>'
+    : `<div class="state"><strong>No sensors yet</strong><p>Sensors are added on the Edit page.</p>${admin() ? `<p><a href="${editHref(h.id)}">Add a sensor</a></p>` : ''}</div>`;
+}
+
+// [L10] Read-only facts, each one click to copy. [C7] The door code is masked, and every look is logged
+const row = (k, v) => `<tr><td>${k}</td><td>${esc(v || '—')}</td><td class="act">${v ? `<button type="button" data-copy="${esc(v)}" aria-label="Copy ${k.toLowerCase()}">Copy</button>` : ''}</td></tr>`;
+$('kv').innerHTML = row('Phone', h.phone) + row('Email', h.email) + row('Code', h.code) +
+  '<tr id="door"><td>Door code</td><td><span class="secret-val"></span></td><td class="act"><button type="button" data-show>Show</button> <button type="button" data-copy>Copy</button></td></tr>' +
+  row('Keeper', h.keeper) + row('Next inspection', h.inspect && fmt.date(h.inspect));
+ui.secret($('door'), () => h.door, { onUse(how) { log(h, 'secret', 'Door code ' + how); renderTl(); } });
+$('kv').addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b?.dataset.copy) ui.copy(b.dataset.copy, b); });
+
+// Todos
+function renderTodos() {
+  const list = h.todos.filter(t => $('show-done').checked || !t.done);
+  $('todos').innerHTML = list.length ? '<ul class="checklist">' + list.map(t => `<li><label><input type="checkbox" data-id="${t.id}"${t.done ? ' checked' : ''}><span>${esc(t.text)}</span></label></li>`).join('') + '</ul>' : '<p class="dim">Nothing outstanding.</p>';
+}
+$('todos').onchange = e => {
+  const t = h.todos.find(x => x.id === +e.target.dataset.id), before = [...h.timeline];
+  t.done = e.target.checked;
+  log(h, 'todo', (t.done ? 'Done: ' : 'Reopened: ') + t.text);
+  renderTodos(); renderTl();
+  if (t.done) ui.toast('Marked done', 'Undo', () => { t.done = false; h.timeline = before; save(); renderTodos(); renderTl(); });   // [X3]
+};
+$('show-done').onchange = renderTodos;
+$('todo-form').onsubmit = e => {
+  e.preventDefault();
+  const text = $('todo').value.trim();
+  if (!text) return ui.status('Type the todo first', 'err', e.submitter);
+  h.todos.unshift({ id: Date.now(), text, done: false });
+  log(h, 'todo', 'Added: ' + text);
+  $('todo').value = '';
+  renderTodos(); renderTl();
+  ui.status('Todo added', '', e.submitter);
+};
+
+// [D4] Timeline: opens on notes, because they are what people come back for
+const KINDS = { alert: ['err', 'Alert'], resolved: ['', 'Resolved'], note: [null, 'Note'], todo: [null, 'Todo'], config: [null, 'Changed'], secret: [null, 'Viewed'] };
+const FILTERS = { notes: ['Notes', ['note']], alerts: ['Alerts', ['alert', 'resolved']], changes: ['Changes', ['todo', 'config', 'secret']], all: ['All', Object.keys(KINDS)] };
+let filter = 'notes', shown = 6;
+try { filter = localStorage.getItem('glasshouse-timeline') || filter; } catch {}
+function setFilter(f) { filter = f; shown = 6; try { localStorage.setItem('glasshouse-timeline', f); } catch {} renderTl(); }
+function renderTl() {
+  const of = f => h.timeline.filter(e => FILTERS[f][1].includes(e.kind)), all = of(filter);
+  $('tl-filter').innerHTML = Object.keys(FILTERS).map(f => `<button type="button" value="${f}" aria-pressed="${f === filter}">${FILTERS[f][0]} <span class="dim">${of(f).length}</span></button>`).join('');
+  $('tl').innerHTML = all.length ? all.slice(0, shown).map(e => {
+    const [k, word] = KINDS[e.kind];
+    return `<li><span>${fmt.when(e.t)}</span><span>${k === null ? `<b>${word}</b>` : pill(k, word)}</span><span>${esc(e.text)}</span><span class="by">${esc(e.by)}</span></li>`;
+  }).join('') : `<li><span class="dim">No ${FILTERS[filter][0].toLowerCase()} yet.</span></li>`;
+  $('older').hidden = all.length <= shown;
+}
+$('tl-filter').onclick = e => { const b = e.target.closest('button'); if (b) { setFilter(b.value); $('tl-filter').querySelector('[aria-pressed=true]').focus(); } };
+$('older').onclick = () => { shown += 10; renderTl(); };
+const unsaved = ui.guard($('note-form'), 'Note not added yet');    // [X7]
+$('note-form').onsubmit = e => {
+  e.preventDefault();
+  const text = $('note').value.trim();
+  if (!text) return ui.status('Type the note first', 'err', $('add-note'));
+  ui.busy($('add-note'), 'Adding…', async () => {
+    await wait(400);
+    log(h, 'note', text);
+    $('note').value = '';
+    unsaved.clean();
+    if (filter !== 'all') filter = 'notes';
+    renderTl();
+    ui.status('Note added', '', $('add-note'));
+  });
+};
+
+// Demo control: make the first problem go away, or cause one
+function renderAll() {
+  renderNow(); renderSensors(); renderTodos(); renderTl();
+  const s = trouble(h)[0] || h.sensors[0];
+  $('flip').parentNode.hidden = !s;
+  if (!s) return;
+  $('flip').textContent = s.state === 'ok' ? `make ${s.name.toLowerCase()} go out of range` : `put ${s.name.toLowerCase()} back in range`;
+  $('flip').onclick = () => {
+    const now = Date.now();
+    if (s.state === 'ok') { Object.assign(s, { state: 'alert', word: 'Too low', value: s.min - 4 }); log(h, 'alert', `${s.name} went below ${s.min} ${s.unit}.`, 'Sensor'); }
+    else { log(h, 'resolved', `${s.name} was ${s.word.toLowerCase()} for ${duration(now - s.since)}.`, 'Sensor'); Object.assign(s, { state: 'ok', word: '', value: Math.round((s.min + s.max) / 2) }); }
+    s.since = now; save(); renderAll(); scrollTo(0, 0);
+  };
+}
+renderAll();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glasshouses - Glasshouse</title>
+<script>try{const t=localStorage.getItem('ui-theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="../web/ui.css">
+</head>
+<body>
+<div class="win wide">
+ <div class="title">Glasshouse</div>
+ <nav id="nav"></nav>
+ <main>
+  <div class="page-head"><h1>Glasshouses</h1><button type="button" class="primary" id="add" hidden>Add glasshouse</button></div>
+  <div id="access"></div>
+  <div id="problems"></div>
+  <div class="toolbar"><button type="button" id="refresh">Refresh</button><span class="count" id="age"></span><label><input type="checkbox" id="fail">Demo: make refreshing fail</label></div>
+  <div id="list"></div>
+  <p class="hint">Click a row to open it. Try the search at the top: type <code>palm phone</code> and press Enter to copy it.</p>
+ </main>
+ <div class="status" id="status"></div>
+</div>
+<script src="../web/ui.js"></script>
+<script src="app.js"></script>
+<script>
+start();
+$('add').hidden = !admin();                                        // [C8] hidden, not greyed out
+if (!admin()) $('access').innerHTML = readOnly;
+
+let failed = false;
+function render() {
+  const bad = DB.houses.filter(h => trouble(h).length);
+  $('problems').innerHTML = (failed ? `<div class="notice warn" role="status"><b>Couldn't refresh.</b> Showing data from ${fmt.time(DB.read)}.</div>` : '') +   // [S4]
+    (bad.length ? `<div class="notice err"><b>${bad.length} need${bad.length > 1 ? '' : 's'} attention.</b> ${bad.map(h => `<a href="${houseHref(h.id)}">${esc(h.name)}</a>: ${trouble(h).map(s => esc(`${s.name.toLowerCase()} ${s.word.toLowerCase()}`)).join(', ')}`).join('. ')}.</div>` : '');
+  $('age').innerHTML = 'Updated ' + fmt.when(DB.read);
+  const get = (h, id) => { const s = h.sensors.find(x => x.id === id); return s ? reading(s) : '—'; };
+  const rows = [...DB.houses].sort((a, b) => trouble(b).length - trouble(a).length);
+  $('list').innerHTML = rows.length ? '<table class="data"><thead><tr><th>Glasshouse</th><th>Code</th><th>Status</th><th>Temperature</th><th>Humidity</th><th>Open todos</th><th>Next inspection</th><th>Last activity</th></tr></thead><tbody>' +
+    rows.map(h => {
+      const t = trouble(h);
+      return `<tr data-href="${houseHref(h.id)}"><td data-label="Glasshouse"><a href="${houseHref(h.id)}">${esc(h.name)}</a></td><td data-label="Code" class="mono">${esc(h.code)}</td>` +
+        `<td data-label="Status">${!h.sensors.length ? pill('', 'No sensors') : t.length ? sensorPill(t[0]) : pill('ok', 'In range')}</td><td data-label="Temperature" class="mono">${get(h, 't')}</td><td data-label="Humidity" class="mono">${get(h, 'h')}</td>` +
+        `<td data-label="Open todos">${h.todos.filter(x => !x.done).length}</td><td data-label="Next inspection">${fmt.when(h.inspect)}</td><td data-label="Last activity">${fmt.when(h.timeline[0]?.t)}</td></tr>`;
+    }).join('') + '</tbody></table>'
+    : '<div class="state"><strong>No glasshouses yet</strong><p>Glasshouses you add will be listed here.</p></div>';
+}
+render();
+
+$('refresh').onclick = () => ui.busy($('refresh'), 'Refreshing…', async () => {
+  await wait(700);
+  failed = $('fail').checked;
+  if (!failed) {
+    for (const h of DB.houses) for (const s of h.sensors) if (s.state === 'ok') s.value = Math.min(s.max, Math.max(s.min, s.value + Math.round(Math.random() * 2 - 1)));
+    DB.read = Date.now();
+    save();
+  }
+  render();
+});
+$('add').onclick = () => ui.busy($('add'), 'Adding…', async () => {  // [C6], then the message above it [X1]
+  await wait(600);
+  const n = Math.max(0, ...DB.houses.map(h => +h.code.slice(3))) + 1, id = 'new-' + n;
+  DB.houses.push({ id, name: 'New glasshouse ' + n, code: 'GH-' + String(n).padStart(2, '0'), phone: '', email: '', keeper: DB.user.name, door: 'Fern-' + n, inspect: null, sensors: [], todos: [], timeline: [] });
+  log(house(id), 'config', 'Added');
+  render();
+  ui.status('Added New glasshouse ' + n, '', $('add'));
+});
+</script>
+</body>
+</html>
